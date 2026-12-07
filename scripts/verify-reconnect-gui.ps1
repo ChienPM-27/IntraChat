@@ -24,7 +24,7 @@ try{
     Wait-For { $a.Refresh(); !$a.HasExited -and $a.MainWindowTitle -like 'IntraChat*Live LAN TCP*' } 'Returning Alice main window while Bob offline'
     Wait-For { [bool](Get-NetTCPConnection -OwningProcess $a.Id -State Listen -LocalPort ([int]$ports[0]) -ErrorAction SilentlyContinue) } 'Alice restored listen port'
     Write-Host 'PASS_GUI_MAIN_WHILE_PEER_OFFLINE'
-    $b=Start-Process -FilePath $java -ArgumentList @('-Dintrachat.user=Bob','-jar',('"'+$jar+'"')) -WorkingDirectory $dir -PassThru -RedirectStandardOutput (Join-Path $dir 'b.out') -RedirectStandardError (Join-Path $dir 'b.err')
+    $b=Start-Process -FilePath $java -ArgumentList @('-Dintrachat.legacyTest=true','-Dintrachat.user=Bob','-jar',('"'+$jar+'"')) -WorkingDirectory $dir -PassThru -RedirectStandardOutput (Join-Path $dir 'b.out') -RedirectStandardError (Join-Path $dir 'b.err')
     $jobs+=@($b)
     Wait-For { $b.Refresh(); !$b.HasExited -and $b.MainWindowTitle -like 'IntraChat*Live LAN TCP*' } 'Returning Bob main window'
     Wait-For {

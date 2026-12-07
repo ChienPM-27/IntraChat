@@ -1,3 +1,10 @@
+# IntraChat — Kiểm chứng tài khoản (07/12/2026)
+
+- JDK 21, `mvnw.cmd -q package`: 125 tests, 0 failures, 0 errors, 0 skipped; executable shaded JAR built successfully.
+- `AuthIntegrationTest`: 3 PASS (register/login/logout, persistence, presence expiry, authenticated P2P text, reject unauthenticated peer).
+- `AuthenticationWindowTest`: 1 PASS (actual Swing registration, login, directory display, logout, relogin eligibility).
+- Shaded JAR server and login window launched on localhost; temporary smoke processes stopped after verification.
+- Physical LAN with separate machines: NOT RUN. Real microphone/camera and full GUI media regression: NOT RUN for the authentication update. Historical evidence below remains unchanged.
 # IntraChat — Kiểm chứng hiện hành (28/11/2026)
 
 **MVP PARTIAL ACCEPTANCE / P6 PARTIAL.** 11 chức năng được triển khai; không suy diễn backend hoặc smoke localhost thành nghiệm thu LAN vật lý hay playback. Baseline C0–C6 được bảo toàn trong các báo cáo lịch sử.

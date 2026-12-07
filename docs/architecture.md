@@ -1,4 +1,6 @@
-# Kiến trúc IntraChat MVP hiện hành (28/11/2026)
+# Kiến trúc IntraChat — Hybrid P2P (07/12/2026)
+
+Luồng mới: `ui.IntraChat -> AuthenticationWindow -> AuthClient -> AuthServer (TCP :9090, SQLite)`; sau đăng nhập, UUID tài khoản tạo `LocalProfile` và khởi tạo Messenger. Server quản lý session, heartbeat, danh bạ, endpoint và kiểm tra peer key; dữ liệu chat tiếp tục đi qua TCP/UDP P2P. Xem [authentication.md](authentication.md). Phần dưới ghi lại kiến trúc P2P nền (28/11/2026), không mô tả luồng khởi động mặc định mới.
 
 Tài liệu này mô tả code hiện có, không phải kiến trúc TLS/M1/M2 lịch sử. Xem [README](../README.md), [feature matrix](feature-matrix.md), [P6 report](p6-final-report.md).
 

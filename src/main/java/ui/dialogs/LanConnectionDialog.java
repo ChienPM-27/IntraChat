@@ -35,15 +35,23 @@ public final class LanConnectionDialog extends JDialog {
     private final JLabel peerCount=label("0 thiết bị đang kết nối",12,Font.BOLD,MUTED);
     private MainChatFrame frame;
     private volatile boolean closed;
+    private final vn.intrachat.auth.AuthClient auth;
+    private final Runnable loginAgain;
+    private UserDirectoryDialog directory;
+    private boolean loggingOut;
 
     public LanConnectionDialog(LocalProfile profile,LiveChatService service,java.util.List<String> localAddresses){
+        this(profile,service,localAddresses,null,null);
+    }
+    public LanConnectionDialog(LocalProfile profile,LiveChatService service,java.util.List<String> localAddresses,vn.intrachat.auth.AuthClient auth,Runnable loginAgain){
         super((Frame)null,"IntraChat — Kết nối LAN",ModalityType.MODELESS);
+        this.auth=auth;this.loginAgain=loginAgain;
         this.profile=Objects.requireNonNull(profile);
         this.live=Objects.requireNonNull(service);
-        this.coordinator=new LanCoordinator(profile,this::approveIncoming,this::onConnected);
+        this.coordinator=new LanCoordinator(profile,this::approveIncoming,this::onConnected,auth);
         this.reconnect=new PeerReconnect(profile.deviceId(),live.history(),coordinator,this::report);
         this.adapter=new LiveChatAdapter(profile,profile.displayName(),live,
-            ()->{reconnect.close();coordinator.close();workers.shutdownNow();SwingUtilities.invokeLater(this::dispose);},
+            ()->{reconnect.close();coordinator.close();workers.shutdownNow();SwingUtilities.invokeLater(()->{if(directory!=null)directory.dispose();dispose();});if(auth!=null)new Thread(()->{auth.close();if(loggingOut)SwingUtilities.invokeLater(loginAgain);},"auth-logout").start();},
             ()->SwingUtilities.invokeLater(()->{if(!closed){refreshPeerCount();setLocationRelativeTo(frame);setVisible(true);toFront();}}));
         live.addListener(event->{
             if(event.kind()==LiveChatService.EventKind.DISCONNECTED){
@@ -81,6 +89,7 @@ public final class LanConnectionDialog extends JDialog {
         }
         var known=live.history().peerEndpoints().values().stream().reduce((first,last)->last).orElse(null);
         if(known!=null){connectIp.setText(known.ipv4());connectPort.setText(Integer.toString(known.port()));}
+        if(auth!=null){listenIp.setSelectedItem(auth.localIp());listenPort.setText(Integer.toString(50000+java.util.concurrent.ThreadLocalRandom.current().nextInt(10000)));}
         dialogField(listenPort,"Cổng Listen");
         dialogField(connectIp,"IPv4 thiết bị khác");
         dialogField(connectPort,"Cổng thiết bị khác");
@@ -125,6 +134,7 @@ public final class LanConnectionDialog extends JDialog {
         start.addActionListener(e->startListening());
         stop.addActionListener(e->{coordinator.stopListening();stop.setEnabled(false);
             start.setEnabled(true);listenIp.setEnabled(true);listenPort.setEnabled(true);
+            if(auth!=null)workers.submit(()->{try{auth.endpoint(auth.localIp(),0);}catch(Exception ignored){}});
             setState(listenStatus,"Đã dừng lắng nghe.",MUTED);});
         connect.addActionListener(e->connect());
         disconnect.addActionListener(e->{
@@ -188,6 +198,9 @@ public final class LanConnectionDialog extends JDialog {
         if(returning)showMessenger();else setVisible(true);
         startListening();
         reconnect.start();
+        if(auth!=null)auth.start(users->{
+            for(UUID peer:live.connectedPeers().keySet())if(users.stream().noneMatch(u->u.id().equals(peer)&&u.online()))coordinator.disconnect(peer);
+        },error->{report("Auth Server: "+error.getMessage());if("UNAUTHORIZED".equals(error.getMessage()))SwingUtilities.invokeLater(this::logout);});
         if(returning&&live.history().peerEndpoints().isEmpty()&&!live.history().peers().isEmpty()){
             String notice="Lịch sử cũ chưa lưu IP/port. Mở Cài đặt kết nối LAN (bánh răng cạnh profile) và kết nối một lần để ghi nhớ.";
             report(notice);frame.onConnectionError(notice);
@@ -204,6 +217,7 @@ public final class LanConnectionDialog extends JDialog {
             try{
                 coordinator.startListening(cfg);
                 live.history().saveLocalListen(cfg);
+                if(auth!=null)auth.endpoint(cfg.ipv4(),cfg.port());
                 SwingUtilities.invokeLater(()->{
                     if(closed)return;
                     setState(listenStatus,"Đang lắng nghe · "+cfg.ipv4()+":"+cfg.port()+
@@ -211,6 +225,7 @@ public final class LanConnectionDialog extends JDialog {
                     stop.setEnabled(true);
                 });
             }catch(Exception error){
+                coordinator.stopListening();
                 SwingUtilities.invokeLater(()->{
                     if(closed)return;
                     setState(listenStatus,"Không thể lắng nghe: "+error.getMessage(),RED);
@@ -290,12 +305,24 @@ public final class LanConnectionDialog extends JDialog {
         if(closed)return;
         if(frame==null||!frame.isDisplayable()){
             frame=new MainChatFrame(adapter.self(),adapter);
+            if(auth!=null){
+                JMenuBar menu=new JMenuBar();JMenu accountMenu=new JMenu("Tài khoản: "+profile.displayName());
+                JMenuItem users=new JMenuItem("Danh bạ người dùng");users.setName("user-directory");users.addActionListener(e->openDirectory());accountMenu.add(users);
+                JMenuItem logout=new JMenuItem("Đăng xuất");logout.setName("auth-logout");logout.addActionListener(e->{if(JOptionPane.showConfirmDialog(frame,"Đăng xuất tài khoản?","IntraChat",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION)logout();});accountMenu.add(logout);menu.add(accountMenu);frame.setJMenuBar(menu);
+            }
             frame.setVisible(true);
             setVisible(false);
         }
         disconnect.setEnabled(!live.connectedPeers().isEmpty()||!live.history().peerEndpoints().isEmpty());
         refreshPeerCount();
     }
+    private void logout(){if(closed||loggingOut)return;loggingOut=true;if(frame!=null)frame.dispose();else adapter.close();}
+    private void openDirectory(){if(directory==null||!directory.isDisplayable())directory=new UserDirectoryDialog(frame,auth,user->{
+        if(live.connectedPeers().containsKey(user.id())){directory.dispose();return;}
+        coordinator.reconnect(new NetworkConfig(user.ip(),user.port()),user.id()).whenComplete((peer,error)->SwingUtilities.invokeLater(()->{
+            if(error!=null)JOptionPane.showMessageDialog(directory,"Kết nối lỗi: "+error.getMessage());else directory.dispose();
+        }));
+    });directory.setVisible(true);}
     private void report(String message){SwingUtilities.invokeLater(()->{
         if(!closed){
             Color color=message.contains("lỗi")||message.startsWith("Không thể")||message.contains("không hợp lệ")?RED:

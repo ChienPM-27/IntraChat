@@ -1,4 +1,13 @@
-# IntraChat — Ma trận 11 chức năng MVP (28/11/2026)
+# IntraChat — Ma trận chức năng (07/12/2026)
+
+| ID | Chức năng tài khoản | JVM/TCP | GUI desktop | LAN vật lý |
+|---|---|---|---|---|
+| AUTH01 | Đăng ký tài khoản SQLite | PASS | PASS | NOT RUN |
+| AUTH02 | Đăng nhập, từ chối sai/trùng phiên | PASS | PASS (hợp lệ) | NOT RUN |
+| AUTH03 | Đăng xuất và thu hồi phiên | PASS | PASS | NOT RUN |
+| AUTH04 | Danh bạ, presence, kết nối peer | PASS (directory/endpoint/timeout/chat) | PASS (hiển thị danh bạ) | NOT RUN |
+
+Ma trận 11 chức năng nền dưới đây giữ kết quả lịch sử ngày 28/11/2026. Regression JVM được chạy lại sau tích hợp tài khoản.
 
 Backend PASS là kiểm thử JVM/socket. GUI PASS (smoke) chỉ áp dụng cho kịch bản đã chạy trên localhost. PARTIAL là có bằng chứng nhưng chưa nghiệm thu toàn bộ. Không có chức năng nào được tuyên bố FULLY ACCEPTED trên mọi lớp; LAN vật lý vẫn NOT RUN.
 

@@ -1,8 +1,17 @@
 # IntraChat — Ứng dụng nhắn tin trong mạng LAN
 
-IntraChat là ứng dụng desktop Java cho phép các thiết bị trong mạng nội bộ trao đổi tin nhắn, hình ảnh, video, âm thanh, tệp và thực hiện cuộc gọi P2P mà không cần máy chủ trung tâm. Giao diện Swing + FlatLaf lấy cảm hứng từ Messenger; lịch sử và media được lưu cục bộ theo từng hồ sơ người dùng.
+IntraChat là ứng dụng desktop Java theo kiến trúc Hybrid P2P: máy chủ TCP + SQLite quản lý tài khoản, phiên đăng nhập và danh bạ; tin nhắn, tệp, nhóm và cuộc gọi vẫn truyền trực tiếp P2P. Giao diện Swing + FlatLaf; lịch sử và media lưu cục bộ theo UUID tài khoản.
 
-> **Lưu ý:** TCP, UDP media cuộc gọi và dữ liệu lưu trên đĩa chưa được mã hóa. UUID/tên thiết bị là danh tính tự khai, không phải cơ chế xác thực. Chỉ sử dụng trên LAN tin cậy, không mở cổng ra Internet và không truyền dữ liệu nhạy cảm.
+> **Lưu ý:** TCP, UDP media cuộc gọi và dữ liệu lưu trên đĩa chưa được mã hóa. Tài khoản được xác thực qua server, nhưng TCP plaintext và khóa peer có thể bị thu thập/phát lại, không phải bảo mật sản xuất. Chỉ sử dụng trên LAN tin cậy, không mở cổng ra Internet và không truyền dữ liệu nhạy cảm.
+
+## Khởi động phiên bản tài khoản (07/12/2026)
+
+1. Build: `mvnw.cmd package` (JDK 21).
+2. Chạy server: `powershell -ExecutionPolicy Bypass -File run-server.ps1` (mặc định 9090).
+3. Chạy client: `run.ps1 -SkipBuild`, nhập IP/cổng server, đăng ký rồi đăng nhập.
+4. Menu **Tài khoản** → **Danh bạ người dùng** để tìm kiếm, lọc trạng thái và kết nối; **Đăng xuất** để quay về màn hình login.
+
+Xem [thiết kế xác thực](docs/authentication.md). Các mô tả Local Profile/Listen thủ công bên dưới là hướng dẫn tương thích chế độ kiểm thử cũ, không phải luồng đăng nhập mặc định.
 
 ## Mục lục
 

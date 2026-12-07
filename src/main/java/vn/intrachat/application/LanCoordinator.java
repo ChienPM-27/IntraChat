@@ -24,8 +24,13 @@ public final class LanCoordinator implements AutoCloseable {
     private volatile int listeningPort;
     private final Set<Socket> candidates=ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
+    private final vn.intrachat.auth.AuthClient auth;
 
     public LanCoordinator(LocalProfile local, Approval approval, Consumer<Peer> connected) {
+        this(local,approval,connected,null);
+    }
+    public LanCoordinator(LocalProfile local, Approval approval, Consumer<Peer> connected, vn.intrachat.auth.AuthClient auth) {
+        this.auth=auth;
         this.local=Objects.requireNonNull(local);
         this.approval=Objects.requireNonNull(approval);
         this.connected=Objects.requireNonNull(connected);
@@ -62,6 +67,7 @@ public final class LanCoordinator implements AutoCloseable {
             WireMessage hello=codec.read(socket.getInputStream());
             if(hello.type()!=WireMessage.Type.HELLO || hello.senderId().equals(local.deviceId()))
                 throw new IOException("Invalid HELLO");
+            if(auth!=null&&!auth.verify(hello.senderId(),hello.payload().get("peerKey")))throw new IOException("Unverified peer");
             String name=hello.payload().get("displayName");
             if(name==null || name.isBlank() || name.length()>80) throw new IOException("Invalid displayName");
             boolean reconnect=hello.recipientId()!=null;
@@ -69,7 +75,7 @@ public final class LanCoordinator implements AutoCloseable {
             String ip=socket.getInetAddress().getHostAddress();
             NetworkConfig endpoint=advertisedEndpoint(ip,hello,null);
             // Chờ quyết định chấp nhận hoặc từ chối kết nối.
-            boolean ok=approval.decide(new Incoming(hello.senderId(),name,
+            boolean ok=auth!=null || approval.decide(new Incoming(hello.senderId(),name,
                 String.valueOf(socket.getRemoteSocketAddress()),ip,reconnect))
                 .toCompletableFuture().get(NetworkConfig.APPROVAL_TIMEOUT_MS,TimeUnit.MILLISECONDS);
             pruneClosed();
@@ -111,6 +117,7 @@ public final class LanCoordinator implements AutoCloseable {
                         throw new IOException("Invalid WELCOME");
                     if(expectedPeer!=null&&!expectedPeer.equals(welcome.senderId()))
                         throw new IOException("Reconnect peer UUID mismatch");
+                    if(auth!=null&&!auth.verify(welcome.senderId(),welcome.payload().get("peerKey")))throw new IOException("Unverified peer");
                     String name=welcome.payload().get("displayName");
                     if(name==null || name.isBlank() || name.length()>80) throw new IOException("Invalid remote name");
                     return establish(socket,welcome.senderId(),name,null,advertisedEndpoint(target.ipv4(),welcome,target));
@@ -121,8 +128,10 @@ public final class LanCoordinator implements AutoCloseable {
     }
     private Map<String,String> greetingPayload(){
         int port=listeningPort;
-        return port==0?Map.of("displayName",local.displayName()):
-            Map.of("displayName",local.displayName(),"listenPort",Integer.toString(port));
+        Map<String,String> payload=new HashMap<>();payload.put("displayName",local.displayName());
+        if(port!=0)payload.put("listenPort",Integer.toString(port));
+        if(auth!=null&&auth.peerKey()!=null)payload.put("peerKey",auth.peerKey());
+        return payload;
     }
     private static NetworkConfig advertisedEndpoint(String ip,WireMessage greeting,NetworkConfig fallback){
         try{

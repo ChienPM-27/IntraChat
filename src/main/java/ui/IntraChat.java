@@ -12,7 +12,7 @@ import java.awt.BorderLayout;
 import java.awt.GraphicsEnvironment;
 import java.util.List;
 
-/** The only application entrypoint: local profile and real TCP LAN, no accounts or mock. */
+/** Desktop account login, server mode and isolated legacy test launcher. */
 public final class IntraChat {
     private IntraChat() {}
 
@@ -21,8 +21,13 @@ public final class IntraChat {
             System.out.println(AppInfo.NAME + " " + AppInfo.VERSION + " — TCP LAN plaintext (no encryption)");
             return;
         }
+        if (args.length > 0 && "--server".equals(args[0])) {
+            try { vn.intrachat.auth.AuthServer.main(java.util.Arrays.copyOfRange(args,1,args.length)); }
+            catch (Exception e) { throw new IllegalStateException("Cannot start authentication server",e); }
+            return;
+        }
         if (args.length != 0) {
-            System.err.println("Usage: java -jar intrachat.jar [--diagnostics]");
+            System.err.println("Usage: java -jar intrachat.jar [--diagnostics | --server [port] [database]]");
             return;
         }
         if (GraphicsEnvironment.isHeadless()) {
@@ -31,6 +36,10 @@ public final class IntraChat {
         }
         SwingUtilities.invokeLater(() -> {
             ChatStyle.install();
+            if (!Boolean.getBoolean("intrachat.testBot") && !Boolean.getBoolean("intrachat.legacyTest")) {
+                AuthenticationWindow.open();
+                return;
+            }
             String explicitDataDir = System.getProperty("intrachat.dataDir");
             String explicitUser = System.getProperty("intrachat.user");
             String chosenUser = null;
